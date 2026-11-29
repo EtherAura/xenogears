@@ -8,6 +8,9 @@
 #include "main/game_state.h"
 #include "battle/battle.h"
 #include "pc_gameplay.h"
+#ifdef PLATFORM_PC
+#include "pc_arena.h"
+#endif
 
 /* Battle data block at 0x800CCCE8; retail reaches it both through the
  * initialised pointer pBattleEntities (= &battleEntities) and directly. */
@@ -105,8 +108,12 @@ u8 startBattleAttackAnimation(void) {
         setEtherAbilitiesTargetAll(startBattleAttackAnimationVar2);
         IMPLICIT_RETURN(0);
     }
-    if (startBattleAttackAnimationVar2 < 3) {
-        currentEntityBattleStats = &pBattleEntities->m1058_partyBattleStats[startBattleAttackAnimationVar2][pBattleEntities->m5FC2_battleGetSlotStatusSub_current28Index];
+    if (startBattleAttackAnimationVar2 < 3
+#ifdef PLATFORM_PC
+        || (pcArenaRosterMixed() && pcVersusMirrorSlot(startBattleAttackAnimationVar2))
+#endif
+    ) {
+        currentEntityBattleStats = &BATTLE_FOOT_ROWS(pBattleEntities, startBattleAttackAnimationVar2)[pBattleEntities->m5FC2_battleGetSlotStatusSub_current28Index];
     } else {
         currentEntityBattleStats = &pBattleEntities->m35D8_enemiesBattleStats[pBattleEntities->m5FC2_battleGetSlotStatusSub_current28Index];
     }
@@ -311,6 +318,30 @@ void updatePlayerWithStatusC000And2(void) {
     }
 }
 
+#ifdef PLATFORM_PC
+int pcVersusMirrorSlot(int entity);
+
+/* Subtracting the entire armor term often reduces a Versus Gear hit to
+ * chip damage. Use the ratio for opposing Gears in saved-party and roster
+ * matches. */
+static s32 versusGearPhysicalDamage(s32 original, s32 attack, s32 armor) {
+    u8 a = startBattleAttackAnimationVar2;
+    u8 t = startBattleAttackAnimationVar4;
+    if (!attack || !armor || (currentEntityBattleStats->mA_attackFlags & 0x100) ||
+        !(pBattleEntities->m0_entities[t].m15A_flags & 0x80)) {
+        return original;
+    }
+    int mirrored = (a < 3 && pcVersusMirrorSlot(t)) || (t < 3 && pcVersusMirrorSlot(a));
+    int opposingRosterGears = pcArenaRosterActive() &&
+        (pBattleEntities->m0_entities[a].m15A_flags & 0x80) &&
+        pcArenaRosterSide(a) != pcArenaRosterSide(t);
+    if (!mirrored && !opposingRosterGears) {
+        return original;
+    }
+    return (s32)((unsigned long long)attack * attack / (attack + armor));
+}
+#endif
+
 /* Noah: startBattleAttackAnimationVar8_0 (physical / ether damage computation) */
 void startBattleAttackAnimationVar8_0(void) {
     u16 attack;
@@ -399,6 +430,9 @@ void startBattleAttackAnimationVar8_0(void) {
     } else {
         damage = atkMul * attack;
     }
+#ifdef PLATFORM_PC
+    damage = versusGearPhysicalDamage(damage, atkMul * attack, defMul * defence);
+#endif
     switch (currentEntityBattleStats->m1A_attackFormula) {
     case 0:
     case 1:
@@ -856,7 +890,7 @@ void onPlayerAttackedByEnemy(void) {
                         battleGetSlotStatusSub_currentBattleEntity = startBattleAttackAnimationVar5;
                         startBattleAttackAnimationVar4 = attacker;
                         startBattleAttackAnimationVar5 = target;
-                        currentEntityBattleStats = &pBattleEntities->m1058_partyBattleStats[startBattleAttackAnimationVar2][20];
+                        currentEntityBattleStats = &BATTLE_FOOT_ROWS(pBattleEntities, startBattleAttackAnimationVar2)[20];
                         pBattleEntities->m5FA0_initBattleAttackStatusArray0[startBattleAttackAnimationVar2] = 7;
                         pBattleEntities->m5F6C_damageDonePerAttack[startBattleAttackAnimationVar2] = 0;
                         pBattleEntities->m5FC7_battleTickMain_var1 = 0x34;
@@ -1485,14 +1519,14 @@ u8 battleGetSlotStatusSub(u8 entity, s32 unused) {
     battleGetSlotStatusSub_currentBattleEntityGear = &pBattleEntities->m0_entities[entity].mA4_gear;
     if (PARTY_SPEED(entity)) {
         if (!(battleGetSlotStatusSub_currentBattleEntity->m15A_flags & 0x80)) {
-            currentEntityBattleStats = &pBattleEntities->m1058_partyBattleStats[entity][pBattleEntities->m5FC2_battleGetSlotStatusSub_current28Index];
+            currentEntityBattleStats = &BATTLE_FOOT_ROWS(pBattleEntities, entity)[pBattleEntities->m5FC2_battleGetSlotStatusSub_current28Index];
             if (battleGetSlotStatusSub_currentBattleEntity->m0_base.m5A_agility > (s8)currentEntityBattleStats->m27_agilityPenalty) {
                 speed = (battleGetSlotStatusSub_currentBattleEntity->m0_base.m5A_agility - (s8)currentEntityBattleStats->m27_agilityPenalty) * 9;
             } else {
                 speed = 9;
             }
         } else {
-            currentEntityBattleStats = &pBattleEntities->m2228_mechaBattleStats[entity][pBattleEntities->m5FC2_battleGetSlotStatusSub_current28Index];
+            currentEntityBattleStats = &BATTLE_GEAR_ROWS(pBattleEntities, entity)[pBattleEntities->m5FC2_battleGetSlotStatusSub_current28Index];
             if (battleGetSlotStatusSub_currentBattleEntity->mA4_gear.m98_agility > (s8)currentEntityBattleStats->m27_agilityPenalty) {
                 speed = (battleGetSlotStatusSub_currentBattleEntity->mA4_gear.m98_agility - (s8)currentEntityBattleStats->m27_agilityPenalty) * 9;
             } else {
@@ -1519,10 +1553,18 @@ void applyBattleItemToTargets(u8 arg0) {
     s32 mask;
     u8 i;
 
+#ifdef PLATFORM_PC
+    /* An item can be the first action. Status durations use the acting
+     * character and the individual recipient just as a spell does. */
+    startBattleAttackAnimationVar2 = pBattleEntities->m5FC1_performAttackSub3_attacker;
+#endif
     initBattleAttackStatus();
     mask = 1;
     for (i = 0; i < 11; i++) {
         if (mask & pBattleEntities->m5FAC_entitiesHitInCurrentAttackBF) {
+#ifdef PLATFORM_PC
+            startBattleAttackAnimationVar5 = &pBattleEntities->m0_entities[i];
+#endif
             applyBattleItemToEntity(i, arg0);
         }
         mask <<= 1;
@@ -2105,7 +2147,7 @@ u8 getAbilityHitChance(u8 entity, u8 command) {
     sBattle800CDD40Sub* p;
     sBattleEntity* e;
 
-    p = &pBattleEntities->m1058_partyBattleStats[entity][command];
+    p = &BATTLE_FOOT_ROWS(pBattleEntities, entity)[command];
     e = &pBattleEntities->m0_entities[entity];
     v = p->m14_etherHitBonus + e->m0_base.m5B_ether;
     if (v > 100) {
@@ -2120,7 +2162,7 @@ void setupGearTurnState(u8 idx) {
     sBattleEntity* e = &battleEntities.m0_entities[idx];
     GameStateGear* gear = &battleEntities.m0_entities[idx].mA4_gear;
     u8* mode = &battleEntities.m0_entities[idx].m148_gearMode;
-    sBattle800CDD40Sub* stats = battleEntities.m2228_mechaBattleStats[idx];
+    sBattle800CDD40Sub* stats = BATTLE_GEAR_ROWS(&battleEntities, idx);
     BattleGearTurn* t = &battleEntities.m5F24_gearTurn;
     u8 i;
     u8 chance;
@@ -2333,7 +2375,7 @@ void setEtherAbilitiesTargetAll(u8 idx) {
     }
     if (v) {
         if (pBattleEntities->m0_entities[idx].m15A_flags & 0x80) {
-            s = pBattleEntities->m2228_mechaBattleStats[idx];
+            s = BATTLE_GEAR_ROWS(pBattleEntities, idx);
             s[21].m0_flags = 1;
             s[23].m0_flags = 1;
             s[24].m0_flags = 1;
@@ -2342,7 +2384,7 @@ void setEtherAbilitiesTargetAll(u8 idx) {
             s[27].m0_flags = 1;
             s[28].m0_flags = 1;
         } else {
-            p = pBattleEntities->m1058_partyBattleStats[idx];
+            p = BATTLE_FOOT_ROWS(pBattleEntities, idx);
             p[22].m0_flags = 1;
             p[24].m0_flags = 1;
             p[25].m0_flags = 1;
@@ -2378,7 +2420,7 @@ void startBattleAttackAnimationSub0(u8 idx, u8 arg1) {
         }
         if (v) {
             if (pBattleEntities->m0_entities[idx].m15A_flags & 0x80) {
-                s = pBattleEntities->m2228_mechaBattleStats[idx];
+                s = BATTLE_GEAR_ROWS(pBattleEntities, idx);
                 s[21].m0_flags = 0x2000;
                 s[23].m0_flags = 0x2000;
                 s[24].m0_flags = 0x2000;
@@ -2388,7 +2430,7 @@ void startBattleAttackAnimationSub0(u8 idx, u8 arg1) {
                 s[28].m0_flags = 0x2000;
                 pBattleEntities->m0_entities[idx].mA4_gear.m80_statusFlags2 &= ~0x2000;
             } else {
-                p = pBattleEntities->m1058_partyBattleStats[idx];
+                p = BATTLE_FOOT_ROWS(pBattleEntities, idx);
                 p[22].m0_flags = 0x2000;
                 p[24].m0_flags = 0x2000;
                 p[25].m0_flags = 0x2000;
@@ -2984,8 +3026,12 @@ void func_8009C134(void) {
 void startGearAttackAnimation(void) {
     u16 mask;
 
-    if (startBattleAttackAnimationVar2 < 3) {
-        currentEntityBattleStats = &pBattleEntities->m2228_mechaBattleStats[pBattleEntities->m5FC1_performAttackSub3_attacker]
+    if (startBattleAttackAnimationVar2 < 3
+#ifdef PLATFORM_PC
+        || (pcArenaRosterMixed() && pcVersusMirrorSlot(startBattleAttackAnimationVar2))
+#endif
+    ) {
+        currentEntityBattleStats = &BATTLE_GEAR_ROWS(pBattleEntities, pBattleEntities->m5FC1_performAttackSub3_attacker)
                                                          [pBattleEntities->m5FC2_battleGetSlotStatusSub_current28Index];
     } else {
         currentEntityBattleStats = &pBattleEntities->m35D8_enemiesBattleStats[pBattleEntities->m5FC2_battleGetSlotStatusSub_current28Index];
@@ -3210,6 +3256,9 @@ void startGearAttackAnimationVar8_0(void) {
     } else {
         damage = atkMul * atk;
     }
+#ifdef PLATFORM_PC
+    damage = versusGearPhysicalDamage(damage, atkMul * atk, defMul * def);
+#endif
     switch (currentEntityBattleStats->m1A_attackFormula) {
     case 0:
     case 1:

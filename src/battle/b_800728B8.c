@@ -6,6 +6,9 @@
 #include "main/dialog.h"
 #include "battle/battle.h"
 #ifdef PLATFORM_PC
+#include "pc_arena.h"
+#endif
+#ifdef PLATFORM_PC
 #include "pc_wide.h"
 #define AddPrim pcTextureHudPrim
 #endif
@@ -14,6 +17,7 @@
  * player 2's bar, its members in slots 3-5: HUD_SLOT gives theirs then.
  * The PS1 reads the slot. */
 #ifdef PLATFORM_PC
+void pcBattleArrangeAttackPrompts(void);
 int pcBattleHudSlot(int slot);
 #define HUD_SLOT(i) pcBattleHudSlot(i)
 int pcVersusViewBar(void);      /* drawBattleMode1: player 2's bar drawn instead of the party's */
@@ -454,6 +458,9 @@ static void wideAnchorPartyBoxes(void) {
 #endif
 
 void battleRenderPortraitSelection(void) {
+#ifdef PLATFORM_PC
+    if (pcArenaRosterEnemyTeams() || pcArenaRosterMixed()) return;
+#endif
     if (battleVar0->m6415_drawHighlight) {
         setRGB0(&battleVar0->m63C8_portraitHighlight[battleVar0->m6414_highlightOddOrEven], battleVar0->m6410_highlightLevel, battleVar0->m6410_highlightLevel, battleVar0->m6410_highlightLevel);
         AddPrim(D_800CCB04.m0_pCurrentBattleOT + 1, &battleVar0->m63C8_portraitHighlight[battleVar0->m6414_highlightOddOrEven]);
@@ -527,9 +534,15 @@ void battleRenderPlayerPortraits(void) {
 }
 
 void battleRenderCommandRing(void) {
+#ifdef PLATFORM_PC
+    if (pcVersusPrivateSelection()) return;
+#endif
     s32 i;
 
     if (battleVar1->mCB_drawCommandRing) {
+#ifdef PLATFORM_PC
+        pcBattleArrangeAttackPrompts();
+#endif
         for (i = 0; i < 2; i++) {
 #ifdef PLATFORM_PC
             /* This shared font contains both command lettering and wheel
@@ -558,6 +571,9 @@ void battleRenderCommandRing(void) {
 }
 
 void render_BA8_27C8_1E68(void) {
+#ifdef PLATFORM_PC
+    if (pcVersusPrivateSelection()) return;
+#endif
     if (battleVar1->m9C_renderBA8) {
         battleRenderPolyArray(battleVar0->mBA8_menuGlyphs[0], battleVar1->mF8_countOfBA8, battleVar1->mA5_ba8OddOrEven);
     }
@@ -580,7 +596,11 @@ void battleDrawAPBar(void) {
     pcVersusViewSwap(1); /* the bar's fills: player 2's when its bar is the one shown (mirror.c) */
 #endif
     for (i = 0; i < 4; i++) {
-        if (battleVar1->m7F_drawTimeBarFill[i] && currentBattleMode == 1) {
+        if (battleVar1->m7F_drawTimeBarFill[i] && currentBattleMode == 1
+#ifdef PLATFORM_PC
+            && (!pcArenaRosterMixed() || i == 3)
+#endif
+        ) {
             AddPrim(D_800CCB04.m0_pCurrentBattleOT + 1, &battleVar0->m5A0_timeBarFills[0][i * 2 + battleVar1->m84_timeBarsOddOrEven[i]]);
         }
     }
@@ -589,6 +609,9 @@ void battleDrawAPBar(void) {
 #endif
     AddPrim(D_800CCB04.m0_pCurrentBattleOT + 1, &battleVar0->m8908_drMode[D_800CCB04.m30_battleOddOrEven]);
     for (i = 0; i < 7; i++) {
+#ifdef PLATFORM_PC
+        if (i < 4 && pcVersusPrivateSelection()) continue;
+#endif
         if (battleVar1->mB0_isDialogWindowInitialized[i]) {
             sBattleDialogWindow* w = battleDialogWindows[i];
 #ifdef PLATFORM_PC
@@ -653,6 +676,9 @@ void drawDescriptionText(void) {
 }
 
 void renderOpenMenu(void) {
+#ifdef PLATFORM_PC
+    if (pcVersusPrivateSelection()) return;
+#endif
 #ifdef PLATFORM_PC
     if (battleVar1->mB7_openMenuType) {
         s32 k, odd;
@@ -770,6 +796,9 @@ void renderTargetSelectionCursor(void) {
             }
         }
         for (i = 0; i < 4; i++) {
+#ifdef PLATFORM_PC
+            if (pcVersusPrivateSelection()) break;
+#endif
             if (battleG3->mE6_isDirectionEnabled[i]) {
                 setRGB0(&battleG3->m0_poly[i * 2 + battleG3->mE4_oddOrEven], battleG3->mE0_fadeValue, 0, 0);
                 AddPrim(D_800CCB04.m0_pCurrentBattleOT + 1, &battleG3->m0_poly[i * 2 + battleG3->mE4_oddOrEven]);
@@ -779,6 +808,9 @@ void renderTargetSelectionCursor(void) {
 }
 
 void renderDeathBlowFlashPolys(void) {
+#ifdef PLATFORM_PC
+    if (pcVersusPrivateSelection()) return;
+#endif
     if (battleVar1->mA8_drawComboInput) {
         battleRenderPolyArray(pBattleRenderStruct2->m5550_commandNames, pBattleRenderStruct2->m5D70_count[0x10], pBattleRenderStruct2->m5D83_oddOrEven[0xC]);
 #ifdef PLATFORM_PC
@@ -818,7 +850,12 @@ void drawMonsterNames(void) {
                               previousEntityTurn.m8_nameLabels[i].m5E_currentMonsterNameStringWidth);
             } else {
                 repositionTextRenderingPlanePrim(&previousEntityTurn.m8_nameLabels[i].m0_polys[D_800CCB04.m30_battleOddOrEven],
-                              0x9A - (previousEntityTurn.m8_nameLabels[i].m5E_currentMonsterNameStringWidth >> 1), 0xCA, 0,
+                              0x9A - (previousEntityTurn.m8_nameLabels[i].m5E_currentMonsterNameStringWidth >> 1),
+#ifdef PLATFORM_PC
+                              0xCA - 13 * pcVersusAttackNameRowsAfter(i), 0,
+#else
+                              0xCA, 0,
+#endif
                               (i / 2) * 0xD, previousEntityTurn.m8_nameLabels[i].m5E_currentMonsterNameStringWidth);
             }
 #ifdef PLATFORM_PC
@@ -932,6 +969,7 @@ void pcBattleRetryDraw(void); /* port/src/game/battle/retryprompt.c: the retry s
 #endif
 #ifdef PLATFORM_PC
 void pcVersusDraw(void); /* port/src/game/battle/versus.c: player 2's window in a versus battle */
+int pcVersusEnemyRing(void);
 #endif
 
 void drawBattleMode1(void) {
@@ -1177,9 +1215,11 @@ static void wideBattleHud(void) {
         pcVersusViewSwap(0);
         wideHudArray(battleVar0->m9C8_APCounterDisplayPolys[0], battleVar1->m7B_apCounterLength,
                      battleVar1->mA4_oddOrEven7B, left);
-        for (i = 0; i < 2; i++) {
-            wideHudArray(battleVar0->m641C_commandGlyphs[i], battleVar1->mD0_battleCommandLength[i],
-                         battleVar1->mA3_641COddOrEven, left);
+        if (!pcVersusEnemyRing()) {
+            for (i = 0; i < 2; i++) {
+                wideHudArray(battleVar0->m641C_commandGlyphs[i], battleVar1->mD0_battleCommandLength[i],
+                             battleVar1->mA3_641COddOrEven, left);
+            }
         }
         if (battleVar1->mA8_drawComboInput) {
             wideHudArray(pBattleRenderStruct2->m5550_commandNames, pBattleRenderStruct2->m5D70_count[0x10],

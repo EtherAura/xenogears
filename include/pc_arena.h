@@ -23,6 +23,48 @@
 extern "C" {
 #endif
 
+/* Custom arena formation and its per-actor retail resources. */
+int pcArenaRosterActive(void);
+int pcArenaRosterConfig(unsigned char* config);
+int pcArenaRosterStage(void);
+void pcArenaRosterClear(void);
+int pcArenaRosterSide(int entity);
+int pcArenaRosterEnemyTeams(void);
+int pcArenaRosterMixed(void);
+int pcArenaRosterFirstEnemy(void);
+void pcVersusRosterSpaceTeams(void);
+void pcVersusPartySelection(int player); /* 0 outside the party's command loop */
+int pcVersusPrivateSelection(void);
+int pcArenaRosterMultiplier(int slot, int stat);
+const unsigned char* pcArenaRosterBank(int slot, int* bank, int* type);
+#define PC_ARENA_BATTLE_PORTRAIT_SIZE 24
+#define PC_ARENA_BATTLE_PORTRAIT_RIM 1
+const unsigned char* pcArenaRosterPortrait(int slot, const unsigned short** palette);
+const unsigned char* pcArenaRosterVisuals(int* bytes);
+int pcArenaRosterSpriteLocation(int type, int* x, int* y);
+void* pcVersusRosterVisuals(void* stock);
+unsigned char* pcVersusEnemyText(int entity, int name);
+unsigned char* pcVersusMoveText(int entity, int idx);
+void pcVersusRosterHideParty(void);
+int pcVersusRosterResult(unsigned mask);
+int pcVersusInitCommandTargets(unsigned char actor, unsigned short flags, int attackRange);
+unsigned short pcVersusGroupTargets(unsigned char selected, unsigned short eligible, int rowOnly);
+int pcVersusRosterTargetOp(const unsigned char* op, int actor);
+int pcArenaRosterGear(int slot, const unsigned char** controls, const unsigned char** model, int* x, int* position);
+void pcArenaRosterGearActivated(int slot);
+void pcArenaRosterGearDeactivated(int slot);
+int pcArenaRosterStartInGear(void);
+int pcArenaRosterCanExitGear(int slot);
+/* The native party's reversible Gear commands in Versus. */
+int pcVersusPartyExitEnabled(void);
+int pcVersusPartyCanExitGear(int slot);
+void pcVersusPartyGearMenu(int slot);
+int pcVersusPartyGearTextureSlot(int slot);
+void pcVersusDeployMirrorGears(void);
+int pcVersusCallPartyGear(int slot);
+int pcVersusDeployEnemyGear(int slot);
+int pcVersusEnemyTurnResolved(void);
+
 /* The session (pcArenaSession; port/src/system/arena.h's phases, which add
  * PENDING for a request not taken yet). */
 enum {
@@ -34,6 +76,9 @@ enum {
 
 /* Platform, for the game. */
 void pcArenaLog(const char* fmt, ...); /* XG_ARENA_LOG=1 */
+int pcArenaHoldBattleIntro(void);
+void pcArenaGlassShatterStarted(void);
+int pcArenaUploadMenuShatter(void); /* texture at 0x2c0,0x100 and its wide margin, or -1 */
 int pcArenaPending(void);       /* asked (or XG_ARENA), not taken yet */
 void pcArenaTaken(void);        /* the field takes it now */
 void pcArenaKeyboard(int arena); /* 1 in Battling: player 2's keyboard, if chosen */
@@ -75,6 +120,8 @@ void pcVersusBattleOver(void);
 int pcVersusLastResult(void); /* 0x81 player 2 won, 0x40 bit player 1 escaped, else player 1 won; 0 none */
 void pcVersusBattleEnd(void);
 void pcVersusDraw(void);
+int pcVersusAttackNameRowsAfter(int label);
+void pcVersusFitAttackNames(void);
 int pcVersusRandom(int lo, int hi, int* out);
 
 /* Mirror match (xg-htn.35.143): a versus battle where player 2 commands a copy

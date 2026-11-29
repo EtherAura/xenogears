@@ -3,6 +3,7 @@
  * battleDialogWindow.cpp). 0x8008B478-0x800941A4; gcc-2.6.3-psx, ASPSX 2.34.
  */
 #include "common.h"
+#include "pc_arena.h"
 #include "psyq.h"
 #include "battle/battle.h"
 
@@ -11,6 +12,9 @@
 #include "main/game_state.h"
 
 extern void battleRenderDebugAndMain(void);
+#ifdef PLATFORM_PC
+extern s32 battleSetupStringInPolyFT4Small(s32 character, POLY_FT4 (*polys)[2], s16 x, s16 y);
+#endif
 extern void freeBattleVar0_A230(void);
 extern void removeTargetSelectionCursors(void);
 extern u8 currentBattleMode; /* currentBattleMode */
@@ -40,6 +44,10 @@ extern void startCharacterJumpToEnemy(u8 entity);
 extern void moveEntityToOtherEntity(u8 entity, u8 target);
 extern u8 battleInputButton; /* battle menu input (1 down, 3 up, 4 confirm, 5 cancel) */
 extern void initBattleG3Array(void);
+#ifdef PLATFORM_PC
+int pcVersusEnemyItemMenu(void);
+int pcVersusEnemyItemTarget(u8 entity, u16 flags);
+#endif
 extern void setupGearSpecialMenu(u8 entity, u8* ids, u16* costs);
 extern void updateGearSpecialMenuCursor(u8 entity, u8 cursor);
 extern void drawCircleMenuChi_updateSub4(s32 x, s32 y, s32* a, u8* b);
@@ -329,6 +337,9 @@ void itemCancelSelection(u8 arg0) {
     battleVar1->m9C_renderBA8 = battleVar1->m9D_render1E68 = battleVar1->m9E_render27C8 = 1;
     battleVar1->mB0_isDialogWindowInitialized[0] = battleVar1->mB0_isDialogWindowInitialized[1] = 1;
     battleVar1->mB7_openMenuType = 2;
+#ifdef PLATFORM_PC
+    if (pcVersusEnemyItemMenu()) return;
+#endif
     temp = characterIdToTargetBitmask(arg0);
     setCameraVisibleEntities((temp | characterIdToTargetBitmask(battleVar2->m0_entityMenus[arg0].m3C_currentTarget)) & 0xFFFF);
     updateCharacterBlinkingTask(characterIdToTargetBitmask(battleVar2->m0_entityMenus[arg0].m3C_currentTarget) & 0xFFFF);
@@ -351,7 +362,13 @@ u8 useItemInSlot(u8 entity, u8 col, u8 row, u8 mode) {
         if (mode == 0) {
             itemMenuHideWindows(1);
             battleVar1->mC6_isTargetSelectionCursorVisible = 1;
+#ifdef PLATFORM_PC
+            int selected = pcVersusEnemyItemTarget(entity, id);
+            if (selected < 0) selected = abilitySelectTarget(id, entity, 0);
+            if (selected != 0) {
+#else
             if (abilitySelectTarget(id, entity, 0) != 0) {
+#endif
                 result = 1;
             } else {
                 battleVar1->mC6_isTargetSelectionCursorVisible = 0;
@@ -427,6 +444,12 @@ u8 drawCircleMenuItem_update(u8 entity) {
         }
         drawCircleMenuChi_updateSub4((x % 2) * 0x80 | (x % 2) * 2 + 0x2A, (x / 2) * 13 + 0x63, &count, &flag);
         battleRenderDebugAndMain();
+#ifdef PLATFORM_PC
+        if (battleInputButton == 0xFF && pcVersusEnemyItemMenu()) {
+            state = 0;
+            break;
+        }
+#endif
         switch (battleInputButton) {
         case 5:
             state = 0;
@@ -630,7 +653,7 @@ u8 drawCircleMenuComboSelect(u8 entity) {
     for (i = 0; i < 7; i++) {
         if (bitmaskCharacterCheckReverse(gameState.m16C0_abilities[COMBO_CHARACTER(entity)].m0_unlockedAbilitiesBitField[0], i) != 0) {
             moves[n] = i;
-            costs[n] = partyBattleStats[entity].m0_commands[i + 7].m17_apCost;
+            costs[n] = BATTLE_FOOT_COMMANDS(entity)[i + 7].m17_apCost;
             n++;
         }
     }
@@ -764,11 +787,11 @@ u8 useGearSpecial(u8 entity, u8 slot) {
     mask[3] = party1C_InitialValues[3];
     result = 0;
     fail = 1;
-    cost = mechaBattleStats[entity].m0_commands[slot + 37].m24_fuelCost;
-    id = mechaBattleStats[entity].m0_commands[slot + 37].m0_flags;
+    cost = BATTLE_GEAR_COMMANDS(entity)[slot + 37].m24_fuelCost;
+    id = BATTLE_GEAR_COMMANDS(entity)[slot + 37].m0_flags;
 
     if (battleEntities.m0_entities[entity].mA4_gear.m38_fuel >= cost
-        && bitmaskCharacterCheckReverse(gameState.m16C0_abilities[battleCharacters[entity]].m1A_unlockedGearAbilities, slot) != 0
+        && bitmaskCharacterCheckReverse(gameState.m16C0_abilities[BATTLE_CHARACTER(entity)].m1A_unlockedGearAbilities, slot) != 0
         && (battleEntities.m0_entities[entity].m0_base.m7A_commandEnabledBF & mask[slot]) == 0) {
         gearSpecialMenuHideWindows(1);
         battleVar1->mC6_isTargetSelectionCursorVisible = 1;
@@ -813,10 +836,10 @@ u8 drawCircleMenuGearSpecial_update(u8 entity) {
         costs[i] = 0;
     }
     for (i = 0; i < 4; i++) {
-        if (bitmaskCharacterCheckReverse(gameState.m16C0_abilities[battleCharacters[entity]].m1A_unlockedGearAbilities, i) != 0
+        if (bitmaskCharacterCheckReverse(gameState.m16C0_abilities[BATTLE_CHARACTER(entity)].m1A_unlockedGearAbilities, i) != 0
             && (battleEntities.m0_entities[entity].m0_base.m7A_commandEnabledBF & mask[i]) == 0) {
             ids[i] = battleEntities.m0_entities[entity].m0_base.mA0_gearNum * 4 + i;
-            costs[i] = mechaBattleStats[entity].m0_commands[i + 37].m24_fuelCost;
+            costs[i] = BATTLE_GEAR_COMMANDS(entity)[i + 37].m24_fuelCost;
         }
     }
     battleVar1->mCB_drawCommandRing = 0;
@@ -921,6 +944,9 @@ s32 updateBattleMenuSpriteForMenu(u8 entity, u8 set, u8 dimOnly) {
         }
         j = 0;
         while ((id = battleMenuGraphicConfigs2[layout[i]][j]) != 0xFFFF) {
+#ifdef PLATFORM_PC
+            u8 compactSpecial = id == 0x400E && pcVersusPartyCanExitGear(entity);
+#endif
             if (id >= 0x4000) {
                 battleVar2->m2C0_circleMenuCommandsNames[id & 3] = battleVar2->m0_entityMenus[entity].m0_circleMenuBattleCommandsMapping[id & 0xFF];
                 id = battleVar2->m0_entityMenus[entity].m0_circleMenuBattleCommandsMapping[id & 0xFF];
@@ -930,9 +956,19 @@ s32 updateBattleMenuSpriteForMenu(u8 entity, u8 set, u8 dimOnly) {
                 }
             }
             start = battleVar1->mD0_battleCommandLength[page[i]] * 2;
-            battleVar1->mD0_battleCommandLength[page[i]] += battleSetupStringInPolyFT4Large(id,
-                (POLY_FT4 (*)[2])&battleVar0->m641C_commandGlyphs[page[i]][battleVar1->mD0_battleCommandLength[page[i]] * 2],
-                battleMenuGraphicConfigs2[layout[i]][j + 1], battleMenuGraphicConfigs2[layout[i]][j + 2]);
+#ifdef PLATFORM_PC
+            /* The full-size Special Options label clips at the left edge. */
+            if (compactSpecial) {
+                battleVar1->mD0_battleCommandLength[page[i]] += battleSetupStringInPolyFT4Small(id,
+                    (POLY_FT4 (*)[2])&battleVar0->m641C_commandGlyphs[page[i]][start],
+                    battleMenuGraphicConfigs2[layout[i]][j + 1] - 7, battleMenuGraphicConfigs2[layout[i]][j + 2] - 1);
+            } else
+#endif
+            {
+                battleVar1->mD0_battleCommandLength[page[i]] += battleSetupStringInPolyFT4Large(id,
+                    (POLY_FT4 (*)[2])&battleVar0->m641C_commandGlyphs[page[i]][battleVar1->mD0_battleCommandLength[page[i]] * 2],
+                    battleMenuGraphicConfigs2[layout[i]][j + 1], battleMenuGraphicConfigs2[layout[i]][j + 2]);
+            }
             color = (battleMenuGraphicConfigs2[layout[i]][j + 3] & 0xFF) >> 1;
             if (battleMenuGraphicConfigs2[layout[i]][j + 3] >= 0x2000) {
                 if (battleVar2->m0_entityMenus[entity].m1C_isCommandEnabled[battleMenuGraphicConfigs2[layout[i]][j + 3] & 0xF] != 0) {
@@ -1588,7 +1624,7 @@ void drawCircleMenuChi_updateSub0(u8 entity) {
         for (i = 0; i < 16; i++) {
             if (bitmaskCharacterCheckReverse(gameState.m16C0_abilities[BATTLE_CHARACTER(entity)].m0_unlockedAbilitiesBitField[1], i) != 0) {
                 unlocked[i] = 1;
-                costs[i] = partyBattleStats[entity].m0_commands[i + 22].m13_cost;
+                costs[i] = BATTLE_FOOT_COMMANDS(entity)[i + 22].m13_cost;
             } else {
                 unlocked[i] = 0;
                 costs[i] = 0;
@@ -1598,7 +1634,7 @@ void drawCircleMenuChi_updateSub0(u8 entity) {
         for (i = 0; i < 16; i++) {
             if (bitmaskCharacterCheckReverse(gameState.m16C0_abilities[BATTLE_CHARACTER(entity)].m0_unlockedAbilitiesBitField[3], i) != 0) {
                 unlocked[i] = 1;
-                costs[i] = mechaBattleStats[entity].m0_commands[i + 21].m13_cost;
+                costs[i] = BATTLE_GEAR_COMMANDS(entity)[i + 21].m13_cost;
             } else {
                 unlocked[i] = 0;
                 costs[i] = 0;
@@ -1713,9 +1749,9 @@ void setChiMenuTargetIcons(u8 entity, u8 x, u8 row) {
     u8 icon;
 
     if (apConfigArray[entity].m1_gearState == 0) {
-        flags = partyBattleStats[entity].m0_commands[row * 2 + x + 0x16].m0_flags;
+        flags = BATTLE_FOOT_COMMANDS(entity)[row * 2 + x + 0x16].m0_flags;
     } else {
-        flags = mechaBattleStats[entity].m0_commands[row * 2 + x + 0x15].m0_flags;
+        flags = BATTLE_GEAR_COMMANDS(entity)[row * 2 + x + 0x15].m0_flags;
     }
     if (flags & 0x4000) {
         target = 9;
@@ -2127,7 +2163,7 @@ void setGearSpecialMenuIcons(u8 entity, u8 slot) {
     u8 icon;
 
     setupMenuPolyFT4(&battleVar0->mA230_menuPanel->m0_polys[4][D_800CCB04.m30_battleOddOrEven], 0x7C, 0xA4, 0, slot * 16, 0x60, 0x10);
-    flags = mechaBattleStats[entity].m0_commands[slot + 37].m0_flags;
+    flags = BATTLE_GEAR_COMMANDS(entity)[slot + 37].m0_flags;
     if (flags & 0x4000) {
         target = 9;
     } else if (flags & 0x1000) {
@@ -2190,7 +2226,7 @@ void updateGearSpecialMenuCursor(u8 entity, u8 cursor) {
     mask[1] = party1C_InitialValues[14];
     mask[2] = party1C_InitialValues[15];
     mask[3] = party1C_InitialValues[3];
-    if (bitmaskCharacterCheckReverse(gameState.m16C0_abilities[battleCharacters[entity]].m1A_unlockedGearAbilities, cursor) != 0
+    if (bitmaskCharacterCheckReverse(gameState.m16C0_abilities[BATTLE_CHARACTER(entity)].m1A_unlockedGearAbilities, cursor) != 0
         && (battleEntities.m0_entities[entity].m0_base.m7A_commandEnabledBF & mask[cursor]) == 0) {
         setGearSpecialMenuIcons(entity, cursor);
         renderGearSpecialDescription(entity, cursor);
@@ -2231,8 +2267,16 @@ void updateTargetSelectionMarkerSub1(u8 entity) {
             counts[0] = gameStateAmmoByWeaponItem[ids[0]];
             counts[1] = gameStateAmmoByWeaponItem[ids[1]];
         } else {
-            ids[0] = gameState.m978_gears[gameState.m26C_party[BATTLE_CHARACTER(entity)].mA0_gearNum].m4_slotItem[0];
-            ids[1] = gameState.m978_gears[gameState.m26C_party[BATTLE_CHARACTER(entity)].mA0_gearNum].m4_slotItem[3];
+#ifdef PLATFORM_PC
+            if (pcVersusMirrorSlot(entity)) {
+                ids[0] = battleEntities.m0_entities[entity].mA4_gear.m4_slotItem[0];
+                ids[1] = battleEntities.m0_entities[entity].mA4_gear.m4_slotItem[3];
+            } else
+#endif
+            {
+                ids[0] = gameState.m978_gears[gameState.m26C_party[BATTLE_CHARACTER(entity)].mA0_gearNum].m4_slotItem[0];
+                ids[1] = gameState.m978_gears[gameState.m26C_party[BATTLE_CHARACTER(entity)].mA0_gearNum].m4_slotItem[3];
+            }
             counts[0] = gameStateAmmoByGearItem[ids[0]];
             counts[1] = gameStateAmmoByGearItem[ids[1]];
         }

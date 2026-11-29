@@ -1433,8 +1433,18 @@ extern u8 battleCharacters[4];
 #ifdef PLATFORM_PC
 u8 pcBattleCharacter(u32 entity);
 #define BATTLE_CHARACTER(entity) pcBattleCharacter(entity)
+int pcVersusMirrorSlot(s32 entity);
+sBattle800CDD40Sub* pcVersusMirrorRows(int entity, int gear);
+#define BATTLE_FOOT_ROWS(state, entity) (pcVersusMirrorSlot(entity) ? pcVersusMirrorRows(entity, 0) : (state)->m1058_partyBattleStats[entity])
+#define BATTLE_GEAR_ROWS(state, entity) (pcVersusMirrorSlot(entity) ? pcVersusMirrorRows(entity, 1) : (state)->m2228_mechaBattleStats[entity])
+#define BATTLE_FOOT_COMMANDS(entity) BATTLE_FOOT_ROWS(&battleEntities, entity)
+#define BATTLE_GEAR_COMMANDS(entity) BATTLE_GEAR_ROWS(&battleEntities, entity)
 #else
 #define BATTLE_CHARACTER(entity) battleCharacters[entity]
+#define BATTLE_FOOT_ROWS(state, entity) ((state)->m1058_partyBattleStats[entity])
+#define BATTLE_GEAR_ROWS(state, entity) ((state)->m2228_mechaBattleStats[entity])
+#define BATTLE_FOOT_COMMANDS(entity) (partyBattleStats[entity].m0_commands)
+#define BATTLE_GEAR_COMMANDS(entity) (mechaBattleStats[entity].m0_commands)
 #endif
 extern u16 allPlayerCharacterBitmask;
 extern BattleCamera_800D309C battleCameraBlock;
@@ -1457,7 +1467,15 @@ extern BattleBss_800D2DCC isBattleSlotFilled;        /* Noah: isBattleSlotFilled
 extern BattleSlotTicks battleSlotStatusVar0;
 extern sBattleScriptContext battleScriptContext[32];
 extern sBattleResultChar* battleResultCharWindows[3];
-extern sLoadedMechas* battleMechas[32] PORT_ALIAS;
+/* Slots 19–30 belong to transient animation parts and 31 to the environment.
+ * Party Versus needs two more attached models for each of the three guests. */
+#ifdef PLATFORM_PC
+#define BATTLE_MECHA_COUNT 38
+int pcVersusGearPartSlot(int owner, int part);
+#else
+#define BATTLE_MECHA_COUNT 32
+#endif
+extern sLoadedMechas* battleMechas[BATTLE_MECHA_COUNT] PORT_ALIAS;
 extern u16 currentJumpAnimationBitMask;
 
 /* ---- functions called across battle files (the definitions' prototypes) ---- */

@@ -4,6 +4,9 @@
  * (executeMonsterScriptLower) and executeMonsterScriptUpper (executeMonsterScriptUpper).
  * 0x80079674-0x80080AE4; gcc-2.6.3-psx, ASPSX 2.34.
  */
+#ifdef PLATFORM_PC
+#include "pc_arena.h"
+#endif
 #include "common.h"
 #include "pc_gameplay.h"
 #include "battle/battle.h"
@@ -373,11 +376,17 @@ void execMonsterScriptEndOfPlayerTurn(void) {
 void processBattleAnimation_subType_minus6(u8 entity) {
     battleVar1->mB0_isDialogWindowInitialized[4] = 1;
     previousEntityTurn.m8_nameLabels[entity].m5D_monsterNameIsDisplayed = 1;
+#ifdef PLATFORM_PC
+    pcVersusFitAttackNames();
+#endif
 }
 
 void hideMonsterAttackName(u8 entity) {
     battleVar1->mB0_isDialogWindowInitialized[4] = 0;
     previousEntityTurn.m8_nameLabels[entity].m5D_monsterNameIsDisplayed = 0;
+#ifdef PLATFORM_PC
+    pcVersusFitAttackNames();
+#endif
 }
 
 u8 monsterBattleOpcode_countEnemiesSameRow_findFirstInBitmask(u16 bitmask) {
@@ -1666,6 +1675,12 @@ s32 monsterBattleOpcode_ifSelfHidden(u8 entity) {
 u8 executeMonsterScriptLower(sBattleScriptExecutionContext* ctx, u8 entity, u8 index) {
     sBattleScriptContext* contexts = battleScriptContext;
 
+#ifdef PLATFORM_PC
+    if (pcVersusRosterTargetOp(ctx->m0_scriptPtr, entity)) {
+        advanceBattleScript(ctx);
+        return index;
+    }
+#endif
     switch (*ctx->m0_scriptPtr) {
     case 0x1:
         index = monsterBattleOpcode_writeContextByte(ctx, contexts, index);
@@ -2222,7 +2237,7 @@ void setupGearTurnHud(u8 entity) {
         ((u8*)battleVar2 + off)[8 + i * 4 + n] = v + 0x83;
     }
     initBattleRenderStruct2();
-    if (battleCharacters[entity] != 7) {
+    if (BATTLE_CHARACTER(entity) != 7) {
         setupGearHudTexts(entity);
         battleRenderDebugAndMain();
         updateGearHudFuel(entity);
@@ -2246,6 +2261,9 @@ void setupTurnRenderLoop(u8 entity) {
     s32 i;
     u8 hasItem;
     u8 target;
+#ifdef PLATFORM_PC
+    pcVersusPartySelection(1);
+#endif
 
 #ifdef PLATFORM_PC
     if (pcResumeAt() == PC_SAFE_BATTLE_TURN) {
@@ -2280,6 +2298,9 @@ void setupTurnRenderLoop(u8 entity) {
         battleVar2->m0_entityMenus[entity].m1C_isCommandEnabled[13] = party1C_InitialValues[13];
         battleVar2->m0_entityMenus[entity].m1C_isCommandEnabled[4] = party1C_InitialValues[4];
     }
+#ifdef PLATFORM_PC
+    pcVersusPartyGearMenu(entity);
+#endif
     if (battleCharacters[entity] == 4) {
         if (apConfigArray[entity].m1_gearState == 0) {
             if (gameStateAmmoByWeaponItem[gameState.m26C_party[4].m6F_equipment[0]] == 0) {
@@ -2435,4 +2456,7 @@ void setupTurnRenderLoop(u8 entity) {
     battleSlotStatusVar0.m16_numTicksBeforeReady[entity] = battleSlotStatusVar0.m0_battleSlotStatusVar0[entity];
     battleVar1->m7C_hpDisplayDirty[entity] = 1;
     battleBssBlock.mA78_startPlayingAttackAnimationVar0 = 0;
+#ifdef PLATFORM_PC
+    pcVersusPartySelection(0);
+#endif
 }

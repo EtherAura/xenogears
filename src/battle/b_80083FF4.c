@@ -1,4 +1,7 @@
 /* Provisional file (split where JP links the code in another order). */
+#ifdef PLATFORM_PC
+#include "pc_arena.h"
+#endif
 #include "common.h"
 #include "psyq.h"
 #include "main/game_state.h"
@@ -218,6 +221,17 @@ u8 getEntityToFace(u8 arg0) {
         targetsPerPriority[i] = 0xFF;
         sameSlot[i] = 0;
     }
+#ifdef PLATFORM_PC
+    if (pcArenaRosterEnemyTeams() || pcArenaRosterMixed()) {
+        count = 0;
+        for (i = pcArenaRosterMixed() ? 0 : 3; i < 11; i++) {
+            if (pcArenaRosterSide(arg0) != pcArenaRosterSide(i) && isTargetValid(arg0, i)) {
+                candidates[count++] = i;
+                numValidTarget++;
+            }
+        }
+    } else
+#endif
     if (arg0 < 3) {
         for (i = 3, count = 0; i < 11; i++) {
             if (isTargetValid(arg0, i) != 0) {
@@ -351,12 +365,21 @@ u8 abilityTargetSelectionInitSub1(u8 arg0) {
     abilityTargetBitmask = 0;
     i = 3;
 #ifdef PLATFORM_PC
-    if (pcVersusMirrorSlot(arg0)) {
+    if (pcArenaRosterMixed()) {
+        i = 0;
+        n = 11;
+    } else if (pcVersusMirrorSlot(arg0)) {
         i = 0; /* a mirror match's player 2: player 1's party (mirror.c) */
         n = 3;
     }
 #endif
     while (--n >= 0) {
+#ifdef PLATFORM_PC
+        if (pcArenaRosterMixed() && pcArenaRosterSide(arg0) == pcArenaRosterSide(i)) {
+            i++;
+            continue;
+        }
+#endif
         if (isTargetValid(arg0, i) != 0) {
             u16 mask;
             targetsPerPriority[count] = i;
@@ -533,6 +556,9 @@ u16 abilityTargetSelectionInit(u16 flags, u16 flags2, u8 self, u8 mode, u8 useSe
         flags = 0x2001;
         break;
     }
+#ifdef PLATFORM_PC
+    if (pcVersusInitCommandTargets(self, flags, useSelfTargets)) return flags;
+#endif
     if (flags & 0x8000) {
         includeKO = 1;
     }
@@ -612,11 +638,23 @@ u8 abilitySelectTarget(u16 flags, u8 self, u8 useSelfTargets) {
                 setCameraVisibleEntities(characterIdToTargetBitmask(abilitySelectedTarget));
                 break;
             case 1:
+#ifdef PLATFORM_PC
+                if (pcVersusSession() == PC_VERSUS_IN) {
+                    savedMask = pcVersusGroupTargets(abilitySelectedTarget, abilityTargetBitmask, 0);
+                    updateCharacterBlinkingTask(savedMask);
+                    setCameraVisibleEntities(savedMask);
+                    break;
+                }
+#endif
                 updateCharacterBlinkingTask(abilityTargetBitmask);
                 setCameraVisibleEntities(abilityTargetBitmask);
                 break;
             case 2:
                 savedMask = abilitySelectTargetSub0();
+#ifdef PLATFORM_PC
+                if (pcVersusSession() == PC_VERSUS_IN)
+                    savedMask = pcVersusGroupTargets(abilitySelectedTarget, savedMask, 1);
+#endif
                 updateCharacterBlinkingTask(savedMask);
                 setCameraVisibleEntities(savedMask);
                 break;
@@ -673,5 +711,10 @@ u8 abilitySelectTarget(u16 flags, u8 self, u8 useSelfTargets) {
 }
 
 s32 getDirectionBetween2BattleEntities(u8 a, u8 b) {
+#ifdef PLATFORM_PC
+    if (b == 0xFF) {
+        return battleVisualEntities[a].m6_direction;
+    }
+#endif
     return battleVisualEntities[a].mA_X > battleVisualEntities[b].mA_X;
 }

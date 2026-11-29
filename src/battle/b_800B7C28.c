@@ -10,6 +10,9 @@
 #include "main/memory.h"
 #include "main/filesystem.h"
 #include "battle/battle.h"
+#ifdef PLATFORM_PC
+#include "pc_arena.h"
+#endif
 
 #ifdef PLATFORM_PC
 #include "battle_loader/battle_loader.h"
@@ -1795,10 +1798,18 @@ void finalizeBattleMechaLoading(sBattleMechaLoaderTask* arg0) {
     s32 i;
     u32 mask;
 
-    for (i = 0, mask = 1; i != 3; i++, mask <<= 1) {
-        if ((battleMechaTextureSlotsUsed & mask) == 0) {
-            battleMechaTextureSlotsUsed |= mask;
-            break;
+#ifdef PLATFORM_PC
+    i = pcVersusPartyGearTextureSlot(arg0->m1C_entity);
+    if (i >= 0) {
+        battleMechaTextureSlotsUsed |= 1u << i;
+    } else
+#endif
+    {
+        for (i = 0, mask = 1; i != 3; i++, mask <<= 1) {
+            if ((battleMechaTextureSlotsUsed & mask) == 0) {
+                battleMechaTextureSlotsUsed |= mask;
+                break;
+            }
         }
     }
     finalizeBattleMechaLoadingCommands(arg0->m1C_entity, battleMechaPartyTextureLocations[i][0], battleMechaPartyTextureLocations[i][1], 0, arg0->m1C_entity + 0x1C0);
@@ -2191,6 +2202,19 @@ void startJumpAnimationSub0(s32 arg0) {
 /* Noah setCameraVisibleEntities */
 void setCameraVisibleEntities(s32 arg0) {
     if (battleCameraVar0 == 0) {
+#ifdef PLATFORM_PC
+        /* The command camera must still fit the Gear models on a foot fighter's turn. */
+        if (arg0 != 0 && pcVersusSession() == PC_VERSUS_IN) {
+            s32 slot;
+            for (slot = 0; slot < 11; slot++) {
+                sBattleVisualEntity* visual = &battleBssBlock.m4_visualEntities[slot];
+                if (visual->m4_isGear && !visual->m3_hidden && battleBssBlock.m8C8C_spriteActorCores[slot] != NULL) {
+                    arg0 = -1;
+                    break;
+                }
+            }
+        }
+#endif
         setBattleCameraMode(1);
         computeBattleCameraParams(arg0);
     }
@@ -2453,6 +2477,12 @@ void updateCharacterBlinkColor(TaskHeader* arg0) {
     s32 phase;
     s32 c;
 
+#ifdef PLATFORM_PC
+    if (pcVersusPrivateSelection()) {
+        task->m20_phase++;
+        return;
+    }
+#endif
     actor = task->m1C_actor;
     phase = task->m20_phase << 6;
     c = getAngleCos(phase) + 0x1000;
@@ -2498,6 +2528,9 @@ void updateTargetSelectionMarkerSub0Sub1(void) {
         actor = battleBssBlock.m8C8C_spriteActorCores[battleBssBlock.mA72_currentEntity];
         task->m1C_actor = actor;
         task->m24_entity = battleBssBlock.mA72_currentEntity;
+#ifdef PLATFORM_PC
+        if (!pcVersusPrivateSelection())
+#endif
         actor->m2B_code &= ~1;
     }
 }
@@ -2557,6 +2590,9 @@ void drawSpinningEnemySelectionCursor(TaskHeader* arg0) {
     ScaleMatrixL(&m, &scale);
     SetRotMatrix(&m);
     SetTransMatrix(&m);
+#ifdef PLATFORM_PC
+    if (!pcVersusPrivateSelection())
+#endif
     renderCustomPolyBuffer(cursor->m64_customPolySubBuffer, cursor->m5C_buffer[battleBssBlock.m8C84_oddOrEven], characterRenderingOT, 0, 0, 0);
 }
 
