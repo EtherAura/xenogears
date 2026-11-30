@@ -9,6 +9,19 @@
 - bash、curl、git、make、gcc/cpp、Python 3、Ninja が入った Linux x86-64。root 権限は必要ありません。
 - 北米版（SLUS-00664）か日本版（SLPS-01160）の、ご自身のディスクイメージ。このリポジトリには、ゲームのデータは何も含まれていません。
 
+FreeBSD 15.1 amd64 では、Bash、curl、Git、GNU make（`gmake`）、Texinfo、Ninja、Python 3.12 を使って、ネイティブ環境でのブートストラップを動かして確かめました。バージョンを固定した `cc1` と `objdiff-cli` の実行ファイルは、`linux` と `linux64` の互換モジュールを使います。ブートストラップは、インストールした `objdiff-cli` のコピーに Linux の ELF ブランドを設定し、ダウンロードした元のファイルを配布元のハッシュと照合します。
+
+FreeBSD のパッケージ `rust`、`py312-pip`、`py312-maturin`、`py312-wheel`、`py312-setuptools` をインストールしたうえで、セットアップの前に依存パッケージ `crunch64` をビルドします。そのあと、プロジェクトの標準のブートストラップを一般ユーザーとして実行します。
+
+```bash
+python3.12 -m venv .venv
+PYTHONPATH=/usr/local/lib/python3.12/site-packages \
+  .venv/bin/python -m pip install --no-build-isolation crunch64==0.6.2
+bash tools/setup.sh
+```
+
+FreeBSD で北米版と日本版が製品版と一致するかの確認は、`xg-q58j` で追跡しています。
+
 ## 1. ツールチェーンのセットアップ
 
 ```bash
