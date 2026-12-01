@@ -47,7 +47,7 @@ tool.
 ## Questions
 
 [Discussions](https://github.com/EtherAura/xenogears/discussions) is the place
-for questions and for talking a function through. Problems with the PC port
+for questions and for talking a function through. Problems with the native port
 belong in [its own repository](https://github.com/EtherAura/xenogears-pc).
 
 ## Licence

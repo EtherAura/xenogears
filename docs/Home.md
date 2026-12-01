@@ -27,9 +27,9 @@ No game data is included. You need your own discs.
 - [CONTRIBUTING](../CONTRIBUTING.md): what a change has to pass, and how a pull request is handled.
 - [SECURITY](../SECURITY.md): how to report a vulnerability.
 
-## The PC port
+## The native port
 
-The same C also builds as a native PC port,
+The same C also builds as a native port,
 [EtherAura/xenogears-pc](https://github.com/EtherAura/xenogears-pc). The
 `#ifdef PLATFORM_PC` blocks in the source are for it and compile to nothing on
 the PlayStation.

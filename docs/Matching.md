@@ -30,7 +30,7 @@ change keeps, and where things are in the repository. Build first: see
 - US and JP build from the same C. JP-only differences go under
   `#if VERSION_JP`.
 - The `#ifdef PLATFORM_PC` blocks are for the
-  [PC port](https://github.com/EtherAura/xenogears-pc) and compile to nothing
+  [native port](https://github.com/EtherAura/xenogears-pc) and compile to nothing
   on the PlayStation.
 
 ## Layout

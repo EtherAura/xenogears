@@ -12,7 +12,7 @@
 | `tools/datacheck.py` | C ファイルのデータセクションを製品版と比較 |
 | `tools/share_symbols.py`, `tools/map_versions.py`, `tools/version_fallback.py` | 北米版と日本版の間で名前と C を共有 |
 
-北米版と日本版は同じ C からビルドします。日本版だけの違いは `#if VERSION_JP` の中に書きます。同じ C から、ネイティブの PC 移植版 [EtherAura/xenogears-pc](https://github.com/EtherAura/xenogears-pc) もビルドできます。`#ifdef PLATFORM_PC` ブロックはこの移植版のためのもので、PlayStation 向けのビルドでは何も生成しません。
+北米版と日本版は同じ C からビルドします。日本版だけの違いは `#if VERSION_JP` の中に書きます。同じ C から、ネイティブ移植版 [EtherAura/xenogears-pc](https://github.com/EtherAura/xenogears-pc) もビルドできます。`#ifdef PLATFORM_PC` ブロックはこの移植版のためのもので、PlayStation 向けのビルドでは何も生成しません。
 
 ## リポジトリの構成
 

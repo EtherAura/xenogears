@@ -21,9 +21,9 @@
 - [CONTRIBUTING](../CONTRIBUTING.ja.md): 変更が通るべき検査と、プルリクエストの扱い。
 - [SECURITY](../SECURITY.ja.md): 脆弱性の報告方法。
 
-## PC 移植版
+## ネイティブ移植版
 
-同じ C から、ネイティブの PC 移植版 [EtherAura/xenogears-pc](https://github.com/EtherAura/xenogears-pc) もビルドできます。ソース中の `#ifdef PLATFORM_PC` ブロックはこの移植版のためのもので、PlayStation 向けのビルドでは何も生成しません。
+同じ C から、ネイティブ移植版 [EtherAura/xenogears-pc](https://github.com/EtherAura/xenogears-pc) もビルドできます。ソース中の `#ifdef PLATFORM_PC` ブロックはこの移植版のためのもので、PlayStation 向けのビルドでは何も生成しません。
 
 ## ライセンス
 

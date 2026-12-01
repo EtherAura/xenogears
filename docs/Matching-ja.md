@@ -23,7 +23,7 @@
 - GTE の操作は `include/gte.h` のマクロだけで行います。スタックの切り替えと `$ra` の取得は `include/stack.h` だけで、デバッガーのポーリングは `include/pollhost.h` だけで、インラインアセンブリによるオーダリングテーブルのリンクは `include/ot.h` だけで行います。
 - 構造体のフィールドには、`m1C_position` のようにオフセットを付けます。
 - 北米版と日本版は同じ C からビルドします。日本版だけの違いは `#if VERSION_JP` の中に書きます。
-- `#ifdef PLATFORM_PC` ブロックは [PC 移植版](https://github.com/EtherAura/xenogears-pc)のためのもので、PlayStation 向けのビルドでは何も生成しません。
+- `#ifdef PLATFORM_PC` ブロックは [ネイティブ移植版](https://github.com/EtherAura/xenogears-pc)のためのもので、PlayStation 向けのビルドでは何も生成しません。
 
 ## 構成
 

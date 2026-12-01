@@ -13,7 +13,7 @@ English | [日本語](Tooling-ja.md)
 | `tools/share_symbols.py`, `tools/map_versions.py`, `tools/version_fallback.py` | Sharing names and C between US and JP |
 
 US and JP build from the same C. JP-only differences go under `#if VERSION_JP`.
-The same C also builds as a native PC port,
+The same C also builds as a native port,
 [EtherAura/xenogears-pc](https://github.com/EtherAura/xenogears-pc); the
 `#ifdef PLATFORM_PC` blocks are for it and compile to nothing on the
 PlayStation.

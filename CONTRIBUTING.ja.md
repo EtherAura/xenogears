@@ -26,7 +26,7 @@
 
 ## 質問
 
-質問や、ある関数についてじっくり話し合うための場は [Discussions](https://github.com/EtherAura/xenogears/discussions) です。PC 移植版の問題は、[移植版のリポジトリ](https://github.com/EtherAura/xenogears-pc)で扱います。
+質問や、ある関数についてじっくり話し合うための場は [Discussions](https://github.com/EtherAura/xenogears/discussions) です。ネイティブ移植版の問題は、[移植版のリポジトリ](https://github.com/EtherAura/xenogears-pc)で扱います。
 
 ## ライセンス
 
