@@ -20,7 +20,8 @@ Part of **-Project Exodus-**, an unofficial preservation effort.
 ![Workflow from your own discs through extraction and rebuilding to retail byte comparisons](docs/img/matching.svg)
 </div>
 
-**Bring your own discs.** No game data is included. GitHub CI checks tools and configuration;
+**Bring your own discs.** No game data is included. The project does not bypass disc copy
+protection. GitHub CI checks tools and configuration;
 retail matching is checked locally against your images.
 
 **Matching progress: 100%.** Every function of both releases is matched. About 98.2% of
@@ -33,8 +34,8 @@ you build. All 25 retail code modules per release rebuild byte-for-byte.
 the evidence for each.
 
 <a id="original-work"></a>
-**Original work.** This is an independent clean-room decompilation. It began as an
-original project, with no fork or code copied from another decompilation of the game.
+**Original work.** This is an independent clean-room decompilation. We have never forked
+or copied code from another decompilation of the game.
 The C was written with AI assistance (Claude) from the retail program's machine code.
 A function counts as matched only when it compiles to the retail bytes.
 Other projects, the hardware
