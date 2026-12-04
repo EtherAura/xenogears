@@ -33,10 +33,11 @@ you build. All 25 retail code modules per release rebuild byte-for-byte.
 the evidence for each.
 
 <a id="original-work"></a>
-**Original work.** The C here was written for this project, with AI assistance (Claude),
-from the retail program's machine code, and a function counts as matched only when it
-compiles to the retail bytes.
-Nothing was copied from another decompilation of the game. Other projects, the hardware
+**Original work.** This is an independent clean-room decompilation. It began as an
+original project, with no fork or code copied from another decompilation of the game.
+The C was written with AI assistance (Claude) from the retail program's machine code.
+A function counts as matched only when it compiles to the retail bytes.
+Other projects, the hardware
 documentation and emulators were references for facts only: an address, which compiler
 built a file, how the hardware behaves. Function names follow yaz0r's
 [Noah](https://github.com/yaz0r/Noah) where it names the same code;
