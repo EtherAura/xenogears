@@ -10,7 +10,9 @@
   "approach": "Matching C for the US and Japanese releases, compiled with the original PSY-Q GCC and checked byte for byte against retail.",
   "original": [
     {"region": "USA", "serial": "SLUS-00664"},
-    {"region": "Japan", "serial": "SLPS-01160"}
+    {"region": "USA", "serial": "SLUS-00669"},
+    {"region": "Japan", "serial": "SLPS-01160"},
+    {"region": "Japan", "serial": "SLPS-01161"}
   ],
   "maintainers": [
     {"name": "EtherAura", "link": "https://github.com/EtherAura"}
@@ -20,5 +22,5 @@
     {"label": "Website", "url": "https://exodus.agartha.digital/"},
     {"label": "Discussions", "url": "https://github.com/EtherAura/xenogears/discussions"}
   ],
-  "notes": "Part of Project Exodus. Every function of the US and Japanese releases matches. About 98.2% of the code bytes are C that compiles to the retail bytes. The other 1.8% is the original handwritten assembly (PSY-Q library routines, the game's GTE render loops, LZSS decoder and a few helpers), taken from your disc when you build. All 25 code modules of each release rebuild byte for byte. Both discs of each release. The build guide targets Linux x86-64. A FreeBSD 15.1 amd64 test with local fixes rebuilt and verified the same modules."
+  "notes": "Part of Project Exodus. Supported retail serials: US SLUS-00664 and SLUS-00669, Japan SLPS-01160 and SLPS-01161. Every function of the US and Japanese releases matches. About 98.2% of the code bytes are C that compiles to the retail bytes. The other 1.8% is the original handwritten assembly (PSY-Q routines, GTE render loops, the LZSS decoder and a few helpers), taken from your disc when you build. All 25 code modules of each release rebuild byte for byte. Both discs. The build guide targets Linux x86-64. A FreeBSD 15.1 amd64 test with local fixes rebuilt and verified the same modules."
 }
