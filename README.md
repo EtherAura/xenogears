@@ -24,14 +24,14 @@ Part of **-Project Exodus-**, an unofficial preservation effort.
 protection. GitHub CI checks tools and configuration;
 retail matching is checked locally against your images.
 
-**Matching progress: 100%.** Every function of both releases is matched. About 98.2% of
-the code bytes are C that compiles to the retail bytes. The other 1.8% was written by hand
-in assembly in the original (Sony's PSY-Q library routines, and the game's own GTE render
-loops, LZSS decoder and a few helpers), so it stays assembly, taken from your disc when
-you build. All 25 retail code modules per release rebuild byte-for-byte.
-[Measure it](tools/progress.py) with the retail-verified builds;
-[config/handwritten.yaml](config/handwritten.yaml) lists the hand-written routines and
-the evidence for each.
+**A matching game.** The code rebuilds a game that matches the retail releases: all 25
+retail code modules per release, US and Japanese, rebuild byte-for-byte. The routines the
+original wrote by hand in assembly (Sony's PSY-Q library routines, and the game's own GTE
+render loops, LZSS decoder and a few helpers) stay assembly, taken from your disc when you
+build; [config/handwritten.yaml](config/handwritten.yaml) lists them and the evidence for
+each. To check the match yourself with your own disc, follow
+[Build from your discs](docs/Building.md): `ninja` rebuilds every module and checks each
+against retail.
 
 <a id="original-work"></a>
 **Original work.** This is an independent clean-room decompilation. We have never forked
