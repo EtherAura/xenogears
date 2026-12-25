@@ -16,7 +16,10 @@ name: Release source
 #
 # Two jobs, each with only the rights it needs: provenance builds the tarball
 # and asks for its attestation; upload builds it again (the tarball is
-# reproducible), checks it is the attested one, and attaches the three files.
+# reproducible), checks it is the attested one, and attaches those of the three
+# files the release does not hold yet. One it already holds is never replaced:
+# it must have the same bytes, or the job stops before it uploads anything. To
+# correct a published file, release a new version.
 on:
   release:
     types: [published]
@@ -138,6 +141,9 @@ jobs:
           sha256sum --check --strict "xenogears-$VERSION.tar.gz.sha256"
 
       # Exactly these three files: nothing else in dist/ or the checkout can be attached.
+      # Each one the release already holds is downloaded and must have this build's bytes
+      # (all three are reproducible) before any is uploaded, so a difference leaves the
+      # release as it was. Then only the missing ones are uploaded; none is ever replaced.
       - name: Attach the tarball, its sum and the SBOM
         shell: bash
         env:
@@ -146,7 +152,53 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
           VERSION: ${{ needs.provenance.outputs.version }}
         run: |
-          gh release upload "$TAG" --repo "$REPOSITORY" --clobber \
-            "dist/xenogears-$VERSION.tar.gz" \
-            "dist/xenogears-$VERSION.tar.gz.sha256" \
-            "dist/xenogears-$VERSION-tools.cdx.json"
+          set -- "xenogears-$VERSION.tar.gz" "xenogears-$VERSION.tar.gz.sha256" "xenogears-$VERSION-tools.cdx.json"
+          state="$RUNNER_TEMP/release-source"
+          mkdir "$state" "$state/download"
+          if ! gh release view "$TAG" --repo "$REPOSITORY" --json tagName,assets > "$state/release.json"; then
+            echo "::error::could not look up the release $TAG"
+            exit 1
+          fi
+          # Writes the names of the three that the release holds, one a line.
+          python3 -I -c '
+          import json, sys
+
+          tag, path, *names = sys.argv[1:]
+          try:
+              with open(path, "rb") as source:
+                  release = json.load(source)
+          except ValueError:
+              release = None
+          if not isinstance(release, dict) or release.get("tagName") != tag:
+              sys.exit("::error::the release lookup did not return the release " + tag)
+          assets = release.get("assets")
+          if not isinstance(assets, list) or any(
+              not isinstance(asset, dict) or not isinstance(asset.get("name"), str)
+              for asset in assets
+          ):
+              sys.exit("::error::the release lookup did not return a valid asset list for " + tag)
+          held = [asset["name"] for asset in assets]
+          if len(set(held)) != len(held):
+              sys.exit("::error::the release lookup returned two assets of one name for " + tag)
+          print(*(name for name in names if name in held), sep="\n")
+          ' "$TAG" "$state/release.json" "$@" > "$state/held"
+          for name in "$@"; do
+            if ! grep -qxF -- "$name" "$state/held"; then continue; fi
+            if ! gh release download "$TAG" --repo "$REPOSITORY" --dir "$state/download" --pattern "$name"; then
+              echo "::error::could not download $name from the release $TAG; nothing was uploaded"
+              exit 1
+            fi
+            if ! cmp -s -- "dist/$name" "$state/download/$name"; then
+              echo "::error::$name on the release $TAG has other bytes than this build; nothing was uploaded"
+              exit 1
+            fi
+          done
+          if ! grep -qxF -- "xenogears-$VERSION.tar.gz" "$state/held"; then
+            gh release upload "$TAG" "dist/xenogears-$VERSION.tar.gz" --repo "$REPOSITORY"
+          fi
+          if ! grep -qxF -- "xenogears-$VERSION.tar.gz.sha256" "$state/held"; then
+            gh release upload "$TAG" "dist/xenogears-$VERSION.tar.gz.sha256" --repo "$REPOSITORY"
+          fi
+          if ! grep -qxF -- "xenogears-$VERSION-tools.cdx.json" "$state/held"; then
+            gh release upload "$TAG" "dist/xenogears-$VERSION-tools.cdx.json" --repo "$REPOSITORY"
+          fi
