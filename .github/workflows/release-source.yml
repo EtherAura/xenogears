@@ -1,0 +1,152 @@
+name: Release source
+
+# When a release is published, attach the tagged tree's source to it:
+#   xenogears-<version>.tar.gz          the tree at the tag, under xenogears-<version>/
+#   xenogears-<version>.tar.gz.sha256   its SHA-256
+#   xenogears-<version>-tools.cdx.json  CycloneDX SBOM of the tools
+# and a build-provenance attestation for the tarball (gh attestation verify).
+# Tags are v<version>: vYYYY.MM.N, then vYYYY.MM.DD.R (.github/scripts/release_version.py
+# has the rules). Each job refuses anything else before its checkout.
+#
+# Never a built PlayStation executable or anything from a disc: a matching
+# build reproduces the original game's code byte for byte, so each player
+# builds it from their own disc. .github/scripts/release-source.py archives
+# the tagged commit, not the working tree, and refuses anything built or
+# extracted before it writes a file.
+#
+# Two jobs, each with only the rights it needs: provenance builds the tarball
+# and asks for its attestation; upload builds it again (the tarball is
+# reproducible), checks it is the attested one, and attaches the three files.
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+concurrency:
+  group: release-source-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  provenance:
+    name: source tarball and its provenance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write      # the attestation's signing certificate
+      attestations: write  # storing the attestation
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+      sha256: ${{ steps.build.outputs.sha256 }}
+    steps:
+      - name: The tag is a release tag
+        shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          # The rules of .github/scripts/release_version.py: vYYYY.MM.N through November 2026's
+          # counter 40, then vYYYY.MM.DD.R (a real day, R 0 through 99) from 1 December 2026; at
+          # most 15 characters after the v. Only matched digits reach the arithmetic.
+          valid=0
+          if (( ${#TAG} <= 16 )) && [[ "$TAG" =~ ^v(20[0-9][0-9])\.(0[1-9]|1[0-2])\.(0|[1-9][0-9]*)$ ]]; then
+            y=$((10#${BASH_REMATCH[1]})) m=$((10#${BASH_REMATCH[2]})) n=$((10#${BASH_REMATCH[3]}))
+            if (( y < 2026 || (y == 2026 && (m < 11 || (m == 11 && n <= 40))) )); then valid=1; fi
+          elif [[ "$TAG" =~ ^v(20[0-9][0-9])\.(0[1-9]|1[0-2])\.(0[1-9]|[12][0-9]|3[01])\.(0|[1-9][0-9]?)$ ]]; then
+            y=$((10#${BASH_REMATCH[1]})) m=$((10#${BASH_REMATCH[2]})) d=$((10#${BASH_REMATCH[3]}))
+            days=(0 31 28 31 30 31 30 31 31 30 31 30 31)
+            if (( y % 4 == 0 )); then days[2]=29; fi
+            if (( d <= days[m] && (y > 2026 || (y == 2026 && m == 12)) )); then valid=1; fi
+          fi
+          if (( valid == 0 )); then
+            echo "::error::not a release tag (vYYYY.MM.N, then vYYYY.MM.DD.R): $(printf '%q' "$TAG")"
+            exit 1
+          fi
+
+      # refs/tags/: an annotated tag is checked out at the commit it names.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name }}
+          persist-credentials: false
+
+      - name: Build the tarball, its sum and the SBOM
+        id: build
+        shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python3 -I .github/scripts/release-source.py build "$TAG" dist
+          cd dist && sha256sum --check --strict "xenogears-${TAG#v}.tar.gz.sha256"
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/xenogears-${{ steps.build.outputs.version }}.tar.gz
+
+  upload:
+    name: attach to the release
+    needs: provenance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write  # gh release upload
+    steps:
+      - name: The tag is a release tag
+        shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          # The same rules as in the provenance job's first step.
+          valid=0
+          if (( ${#TAG} <= 16 )) && [[ "$TAG" =~ ^v(20[0-9][0-9])\.(0[1-9]|1[0-2])\.(0|[1-9][0-9]*)$ ]]; then
+            y=$((10#${BASH_REMATCH[1]})) m=$((10#${BASH_REMATCH[2]})) n=$((10#${BASH_REMATCH[3]}))
+            if (( y < 2026 || (y == 2026 && (m < 11 || (m == 11 && n <= 40))) )); then valid=1; fi
+          elif [[ "$TAG" =~ ^v(20[0-9][0-9])\.(0[1-9]|1[0-2])\.(0[1-9]|[12][0-9]|3[01])\.(0|[1-9][0-9]?)$ ]]; then
+            y=$((10#${BASH_REMATCH[1]})) m=$((10#${BASH_REMATCH[2]})) d=$((10#${BASH_REMATCH[3]}))
+            days=(0 31 28 31 30 31 30 31 31 30 31 30 31)
+            if (( y % 4 == 0 )); then days[2]=29; fi
+            if (( d <= days[m] && (y > 2026 || (y == 2026 && m == 12)) )); then valid=1; fi
+          fi
+          if (( valid == 0 )); then
+            echo "::error::not a release tag (vYYYY.MM.N, then vYYYY.MM.DD.R): $(printf '%q' "$TAG")"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name }}
+          persist-credentials: false
+
+      - name: Build the tarball again
+        id: build
+        shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python3 -I .github/scripts/release-source.py build "$TAG" dist
+
+      - name: It is the attested tarball
+        shell: bash
+        env:
+          VERSION: ${{ needs.provenance.outputs.version }}
+          ATTESTED: ${{ needs.provenance.outputs.sha256 }}
+          BUILT: ${{ steps.build.outputs.sha256 }}
+        run: |
+          [[ "$ATTESTED" =~ ^[0-9a-f]{64}$ && "$BUILT" == "$ATTESTED" ]] || {
+            echo "::error::the tarball ($BUILT) is not the attested one ($ATTESTED)"; exit 1; }
+          cd dist
+          echo "$ATTESTED  xenogears-$VERSION.tar.gz" | sha256sum --check --strict
+          sha256sum --check --strict "xenogears-$VERSION.tar.gz.sha256"
+
+      # Exactly these three files: nothing else in dist/ or the checkout can be attached.
+      - name: Attach the tarball, its sum and the SBOM
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+          VERSION: ${{ needs.provenance.outputs.version }}
+        run: |
+          gh release upload "$TAG" --repo "$REPOSITORY" --clobber \
+            "dist/xenogears-$VERSION.tar.gz" \
+            "dist/xenogears-$VERSION.tar.gz.sha256" \
+            "dist/xenogears-$VERSION-tools.cdx.json"
